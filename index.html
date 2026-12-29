@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101012"><title>Cadence</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#101012;--card:#1b1b1e;--line:#323237;--acc:#ff824b;--tx:#faf7f4;--mut:#b4b0ad;--r:20px;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom))}
+main{padding:12px 22px;max-width:480px;margin:auto}h1{font-size:35px;margin:8px 0 16px}h2{font-size:20px;margin:22px 0 10px}
+.card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:10px}.mut{color:var(--mut);font-size:14px}.big{font-size:40px;font-weight:700;color:var(--acc)}
+button,input,select{font:inherit;color:var(--tx);min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:8px 14px}
+input,select{width:100%;background:var(--bg)}label{display:block;margin:10px 0;font-size:14px;color:var(--mut)}
+.pri{background:var(--acc);color:#101012;border:0;font-weight:700}.wide{width:100%;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.scroll{display:flex;gap:10px;overflow-x:auto}.scroll .card{min-width:62%}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:13px;margin-top:12px}
+.cal span{aspect-ratio:1;display:grid;place-items:center;border-radius:50%}.cal .on{background:var(--acc);color:#101012;font-weight:700}.cal .now{outline:2px solid var(--tx)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;align-items:center;background:var(--card);padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+nav button{border:0;background:none;font-size:12px;color:var(--mut);padding:4px}nav .sel{color:var(--acc)}
+nav .add{background:var(--acc);color:#101012;width:60px;height:60px;border-radius:50%;font-size:32px}
+dialog{background:var(--card);color:var(--tx);border:0;border-radius:var(--r);width:min(90vw,380px)}dialog::backdrop{background:#000b}
+</style></head><body><main id="view"></main>
+<nav id="nav"></nav><dialog id="dlg"></dialog><script type="module" src="app.js"></script></body></html>
