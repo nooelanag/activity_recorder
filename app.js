@@ -1,4 +1,4 @@
-import{load,save,migrate}from'./store.js';import{STATS,streaks,day,since,pace,weekly,previous}from'./stats.js';
+import{load,save,migrate}from'./store.js';import{STATS,streaks,day,since,pace,weekly,previous,load7}from'./stats.js';
 const db=load(),$=s=>document.querySelector(s);
 let tab='home',filter='all',period='month',openId=null,editing=null;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -12,6 +12,8 @@ const GRIPS=['Overhand (pronated)','Underhand (supinated)','Neutral'];
 const QUOTES=[['A journey of a thousand miles begins with a single step.','Lao Tzu'],['We are what we repeatedly do. Excellence, then, is not an act, but a habit.','Will Durant'],['You miss 100% of the shots you don’t take.','Wayne Gretzky'],['It is not because things are difficult that we do not dare; it is because we do not dare that they are difficult.','Seneca'],['Today’s session counts, even a short one.'],['Consistency beats intensity.']];
 const quote=()=>{const[q,a]=QUOTES[Math.floor(Date.parse(day())/864e5)%QUOTES.length];return`<p class="mut">“${q}”${a?` — ${a}`:''}</p>`};
 const sel=(label,name,opts,cur)=>`<label>${label}<select name="${name}">${opts.map(([k,v])=>`<option value="${k}" ${String(cur)===String(k)?'selected':''}>${v}</option>`).join('')}</select></label>`;
+const effortField=v=>sel('Effort (1 very easy, 10 maximum)','effort',[['0','Not set'],...Array.from({length:10},(_,i)=>[i+1,i+1])],v??0);
+const loadCard=l=>{const x=load7(l);return`<div class="card"><div class="mut">Training load, last 7 days</div><h2>${x.label}</h2><p class="mut">${x.tip}</p></div>${bars('Load by 7-day block',x.weeks.map((v,i)=>[i<4?`-${4-i} wk`:'now',Math.round(v)]))}`};
 const unit=a=>a.by==='time'?' s':' m';
 const runText=a=>a.kind==='intervals'?`Intervals · ${a.reps.length} × (${a.reps.join(', ')})${unit(a)}`:`Distance · ${a.km} km${a.min?` · ${a.min} min · ${pace(a.min,a.km)}`:''}`;
 const bars=(title,data,suf='')=>{const m=Math.max(...data.map(d=>d[1]),1);return`<div class="card"><b>${title}</b><div class="bars">${data.map(([l,v])=>`<div><small>${v?v+suf:''}</small><i style="height:${v/m*80}px"></i><small>${l}</small></div>`).join('')}</div></div>`};
@@ -46,7 +48,7 @@ stats:()=>{const all=done(),l=all.filter(a=>a.date>=since(period)),prev=previous
  const v=i.sets.map(s=>i.measure==='weight'?s.kg:i.measure==='pullup'?s.band:i.measure==='duration'?s.sec:s.reps);
  t.hist.push([a.date.slice(8)+'/'+a.date.slice(5,7),i.measure==='pullup'?Math.min(...v):Math.max(...v)])}));
  const title={weight:'top weight (kg)',pullup:'lowest band help (kg, 0 = none)',duration:'longest hold (s)',reps:'best set (reps)'};
- return`<h1>Statistics</h1><div class="row">${['week','month','year','all'].map(p=>btn('period',p,p,period===p?'pri':'')).join('')}</div><br>
+ return`<h1>Statistics</h1>${loadCard(all)}<div class="row">${['week','month','year','all'].map(p=>btn('period',p,p,period===p?'pri':'')).join('')}</div><br>
  ${prev?`<div class="card">${l.length} activities now, ${prev.length} in the whole previous ${period}</div>`:''}
  ${bars('Activities, last 8 weeks',weekly(all,x=>x.length))}${bars('Running km, last 8 weeks',weekly(all,x=>+x.reduce((t,a)=>t+(a.km||0),0).toFixed(1)))}
  ${Object.keys(STATS).map(k=>tile(k,l)).join('')}
@@ -66,12 +68,16 @@ async function setDialog(item,set={}){const m=item.measure,e=exo(item.id);let h=
 async function runDialog(a={}){let kind=a.kind||(a.id?'distance':null);
  if(!kind){const c=await ask(sel('Type of run','kind',[['distance','Distance'],['intervals','Intervals']]),'Continue');if(!c)return;kind=c.kind}
  const int=kind==='intervals';
- const f=await ask(field('Name','name','required',a.name||(int?'Intervals':'Run'))+field('Date','date',`type="date" required max="${day()}"`,a.date||day())+
- (int?field('Number of intervals','n','type="number" required min="1" max="30"',a.reps?.length||6)+sel('Each interval measured by','by',[['distance','Distance (m)'],['time','Time (seconds)']],a.by)
- :field('Distance (km)','km','type="number" required min="0.01" step="0.01"',a.km)+field('Duration (minutes, for pace)','min','type="number" min="0" step="any"',a.min)),int?'Continue':'Save');
- if(!f)return;let v={name:f.name,date:f.date,kind,km:+f.km,min:+f.min||0};
- if(int){const g=await ask(Array.from({length:+f.n},(_,k)=>field(`Interval ${k+1} (${f.by==='time'?'seconds':'metres'})`,'r'+k,'type="number" required min="1"',a.reps?.[k]??(k?'':undefined))).join(''));if(!g)return;
-  const reps=Object.values(g).map(Number),t=reps.reduce((x,y)=>x+y,0);v={...v,by:f.by,reps,km:f.by==='distance'?t/1000:0,min:f.by==='time'?t/60:0}}
+ const pending=ask(field('Name','name','required',a.name||(int?'Intervals':'Run'))+field('Date','date',`type="date" required max="${day()}"`,a.date||day())+
+ (int?field('Number of intervals','n','type="number" required min="1" max="30" inputmode="numeric"',a.reps?.length||4)+sel('Each interval measured by','by',[['distance','Distance (m)'],['time','Time (seconds)']],a.by)+'<div id="reps"></div>'+field('Total duration (minutes)','min','type="number" min="0" step="any"',a.min?Math.round(a.min*10)/10:'')
+ :field('Distance (km)','km','type="number" required min="0.01" step="0.01"',a.km)+field('Duration (minutes)','min','type="number" min="0" step="any"',a.min||''))+effortField(a.effort));
+ if(int){const form=$('#dlg form'),box=$('#reps');
+  const draw=()=>{const n=Math.min(30,Math.max(0,parseInt(form.elements.n.value)||0)),u=form.elements.by.value==='time'?'seconds':'metres',old=[...box.querySelectorAll('input')].map(x=>x.value);
+   box.innerHTML=Array.from({length:n},(_,k)=>field(`Interval ${k+1} (${u})`,'r'+k,'type="number" required min="1" inputmode="numeric"',old[k]??a.reps?.[k]??'')).join('')};
+  form.elements.n.addEventListener('input',draw);form.elements.by.addEventListener('change',draw);draw()}
+ const f=await pending;if(!f)return;
+ let v={name:f.name,date:f.date,kind,km:+f.km||0,min:+f.min||0,effort:+f.effort};
+ if(int){const reps=Array.from({length:+f.n},(_,k)=>+f['r'+k]),t=reps.reduce((x,y)=>x+y,0);v={...v,by:f.by,reps,km:f.by==='distance'?t/1000:0,min:v.min||(f.by==='time'?t/60:0)}}
  if(a.id)Object.assign(a,v);else db.activities.push({id:crypto.randomUUID(),type:'run',status:'done',...v});tab='history';commit()}
 const acts={
 tab:id=>{tab=id;render()},filter:id=>{filter=id;render()},period:id=>{period=id;render()},
@@ -94,7 +100,8 @@ exercise:async id=>{const e=exo(id)||{};const f=await ask(field('Name','name','r
  if(!f)return;if(f.state==='del')db.exercises=db.exercises.filter(x=>x!==e);else{const{state,...v}=f;Object.assign(e,v,{min:+v.min,max:Math.max(+v.max,+v.min),step:+v.step,active:state==='on'});if(!e.id){e.id=crypto.randomUUID();db.exercises.push(e)}}commit()},
 export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download=`cadence-${day()}.json`;a.click()}};
 async function keep(status){const w=find(editing);if(!w.items.length)return ask('<p>Add at least one set first.</p>','OK');
- const f=await ask(field('Workout name','name','required',w.name||'Strength session'));if(!f)return;
+ const f=await ask(field('Workout name','name','required',w.name||'Strength session')+(status==='done'?field('Duration (minutes)','min','type="number" min="0" step="any"',w.min||'')+effortField(w.effort):''));if(!f)return;
+ if(status==='done')Object.assign(w,{min:+f.min||0,effort:+f.effort});
  Object.assign(w,{name:f.name,status,paused:new Date().toLocaleString('en')});tab=status==='done'?'history':'home';commit()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(t){rollover();acts[t.dataset.act](t.dataset.id)}});
 document.addEventListener('change',async e=>{if(e.target.id!=='file')return;try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.activities)||!Array.isArray(d.exercises))throw 0;

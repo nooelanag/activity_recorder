@@ -24,3 +24,11 @@ export const STATS={
  pace:['Best pace',l=>{const r=runs(l).filter(a=>a.kind!=='intervals'&&a.min&&a.km).sort((a,b)=>a.min/a.km-b.min/b.km)[0];return r?pace(r.min,r.km):'—'}],
  streak:['Current streak',(l,all)=>streaks(all).cur+' days'],
  best:['Longest streak',(l,all)=>streaks(all).best+' days']};
+// Weekly load = minutes x effort (1-10). Last 7 days against the average of the 4 previous 7-day blocks.
+export function load7(list){const now=new Date();now.setHours(12);const at=n=>{const d=new Date(now);d.setDate(d.getDate()-n);return day(d)};
+ const w=[4,3,2,1,0].map(i=>list.filter(a=>a.date>at(7*i+7)&&a.date<=at(7*i)).reduce((t,a)=>t+(a.min||0)*(a.effort||0),0));
+ const base=w.slice(0,4).reduce((x,y)=>x+y,0)/4,ready=list.some(a=>a.min&&a.effort&&a.date<=at(28)),r=base?w[4]/base:0;
+ const [label,tip]=!ready||!base?['Building your baseline','Keep logging duration and effort. A comparison needs about 4 weeks.']:
+ r<0.5?['Well below your average','If you are not resting on purpose, you could add some activity.']:r<0.8?['Below your average','An easier week. You have room to do a bit more.']:
+ r<=1.3?['Around your average','Your load is steady.']:r<=1.5?['Above your average','Watch how you feel and protect your sleep and rest days.']:['Well above your average','Consider more rest or lighter sessions.'];
+ return{label,tip,weeks:w}}
