@@ -26,7 +26,7 @@ function rollover(){const old=a=>a.status!=='done'&&a.date<day();if(!db.activiti
  db.activities=db.activities.filter(a=>!old(a)||a.items.length);
  db.activities.forEach(a=>{if(old(a)){a.status='done';a.name||='Strength session';if(editing===a.id)editing=null}});save(db)}
 const card=a=>`<div class="card" data-act="open" data-id="${a.id}"><b>${esc(a.name)}</b><div class="mut">${a.date} · ${a.type==='run'?runText(a):`Strength · ${a.items.length} exercises · ${a.items.reduce((n,i)=>n+i.sets.length,0)} sets`}</div>
-${openId===a.id?a.items?.map(i=>`<p>${esc(i.name)}<br><span class="mut">${i.sets.map(s=>setText(s,i.measure)).join(', ')}</span></p>`).join('')||'':''}
+${openId===a.id?a.items?.map(i=>`<p>${esc(i.name)}<br><span class="mut">${i.sets.map(s=>setText(s,i.measure)+(i.options?' · '+i.options[s.variant]:'')).join(', ')}</span></p>`).join('')||'':''}
 ${openId===a.id?`<div class="row">${btn('edit','Edit',a.id)}${btn('del','Delete',a.id)}</div>`:''}</div>`;
 const tile=(k,l)=>STATS[k]?`<div class="card"><div class="mut">${STATS[k][0]}</div><div class="big">${STATS[k][1](l,done())}</div></div>`:'';
 function calendar(){const s=new Set(done().map(a=>a.date)),n=new Date(),y=n.getFullYear(),m=n.getMonth();
@@ -39,7 +39,7 @@ ${db.activities.filter(a=>a.status==='paused').map(a=>`<div class="card"><b>${es
 <h2 data-act="tab" data-id="stats">Statistics</h2><div class="scroll">${db.favorites.map(k=>tile(k,done())).join('')}</div>${btn('tab','Activity history','history','wide')}`,
 history:()=>`<h1>Activities</h1><div class="row">${[['all','All'],['run','Running'],['strength','Strength']].map(([k,v])=>btn('filter',v,k,filter===k?'pri':'')).join('')}</div><br>${done().filter(a=>filter==='all'||a.type===filter).map(card).join('')||'<p class="mut">Nothing here yet. Tap + to log an activity.</p>'}`,
 add:()=>`<h1>Add activity</h1>${btn('run','Log a run','','pri wide')}${btn('strength','Log strength training','','wide')}`,
-workout:()=>{const w=find(editing);if(!w)return views.add();return`<h1>Log strength</h1>${w.items.map((i,x)=>`<div class="card"><b>${esc(i.name)}</b>${i.sets.map((s,y)=>`<div class="row"><span>Set ${y+1}: ${setText(s,i.measure)}</span><span>${btn('set','Edit',`${x}:${y}`)} ${btn('rmset','✕',`${x}:${y}`)}</span></div>`).join('')}</div>`).join('')}
+workout:()=>{const w=find(editing);if(!w)return views.add();return`<h1>Log strength</h1>${w.items.map((i,x)=>`<div class="card"><b>${esc(i.name)}</b>${i.sets.map((s,y)=>`<div class="row"><span>Set ${y+1}: ${setText(s,i.measure)+(i.options?' · '+i.options[s.variant]:'')}</span><span>${btn('set','Edit',`${x}:${y}`)} ${btn('rmset','✕',`${x}:${y}`)}</span></div>`).join('')}</div>`).join('')}
 <h2>Exercises</h2>${db.exercises.filter(e=>e.active).map(e=>`<div class="row card">${esc(e.name)}${btn('newset','+',e.id,'pri')}</div>`).join('')}
 ${btn('finish','Save workout','','pri wide')}${w.status==='done'?'':btn('pause','Pause workout','','wide')+btn('cancel','Cancel workout','','wide')}`},
 stats:()=>{const all=done(),l=all.filter(a=>a.date>=since(period)),prev=previous(all,period),by={},muscle={};
@@ -62,6 +62,7 @@ async function setDialog(item,set={}){const m=item.measure,e=exo(item.id);let h=
  if(m==='weight'){const w=[];if(e?.step>0)for(let k=e.min;k<=e.max;k+=e.step)w.push(k);if(set.kg!=null&&!w.includes(set.kg))w.push(set.kg);
   h=w.length?sel('Weight','kg',w.sort((a,b)=>a-b).map(k=>[k,k+' kg']),set.kg??w[0]):field('Weight (kg)','kg','type="number" required min="0" step="any"',set.kg)}
  if(m==='pullup')h=sel('Band','band',Object.entries(BANDS),set.band??20)+sel('Grip','grip',Object.entries(GRIPS),set.grip??0);
+ const opts=item.options||e?.options;if(opts)h+=sel('Variation','variant',Object.entries(opts),set.variant??0);
  h+=m==='duration'?field('Duration (seconds)','sec','type="number" required min="1"',set.sec):field('Repetitions','reps','type="number" required min="1" step="1"',set.reps);
  const f=await ask(`<h2>${esc(item.name)}</h2>`+h);
  return f&&Object.fromEntries(Object.entries(f).map(([k,v])=>[k,+v]))}
@@ -86,7 +87,7 @@ strength:()=>{const w=db.activities.find(a=>a.status==='draft')||{id:crypto.rand
 resume:id=>{find(id).status='draft';editing=id;tab='workout';commit()},
 edit:id=>{const a=find(id);if(a.type==='run')runDialog(a);else{editing=id;tab='workout';render()}},
 del:async id=>{if(await ask('<p>Delete this activity?</p>','Delete')){db.activities=db.activities.filter(a=>a.id!==id);commit()}},
-newset:async id=>{const w=find(editing),e=exo(id);let i=w.items.find(x=>x.id===id);const item=i||{id,name:e.name,measure:e.measure,sets:[]};
+newset:async id=>{const w=find(editing),e=exo(id);let i=w.items.find(x=>x.id===id);const item=i||{id,name:e.name,measure:e.measure,options:e.options,sets:[]};
  const s=await setDialog(item,item.sets.at(-1));if(s){item.sets.push(s);if(!i)w.items.push(item);commit()}},
 set:async id=>{const[x,y]=id.split(':'),i=find(editing).items[x],s=await setDialog(i,i.sets[y]);if(s){i.sets[y]=s;commit()}},
 rmset:id=>{const[x,y]=id.split(':'),w=find(editing);w.items[x].sets.splice(y,1);if(!w.items[x].sets.length)w.items.splice(x,1);commit()},
@@ -105,7 +106,7 @@ async function keep(status){const w=find(editing);if(!w.items.length)return ask(
  Object.assign(w,{name:f.name,status,paused:new Date().toLocaleString('en')});tab=status==='done'?'history':'home';commit()}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(t){rollover();acts[t.dataset.act](t.dataset.id)}});
 document.addEventListener('change',async e=>{if(e.target.id!=='file')return;try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.activities)||!Array.isArray(d.exercises))throw 0;
- if(await ask('<p>Replace all current data with this backup?</p>','Replace')){delete db.v2;Object.assign(db,d);migrate(db);commit()}}catch{ask('<p>That file is not a Cadence backup.</p>','OK')}});
+ if(await ask('<p>Replace all current data with this backup?</p>','Replace')){delete db.v2;delete db.v3;Object.assign(db,d);migrate(db);commit()}}catch{ask('<p>That file is not a Cadence backup.</p>','OK')}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){rollover();render()}});
 rollover();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
